@@ -6,7 +6,7 @@ import { EnergyFlow } from "@/components/EnergyFlow";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { formatAgo, formatKwh, formatMoney } from "@/domain/format";
 import type { PlantProfile, SceneMode } from "@/domain/types";
-import { plantGreeting } from "@/domain/time";
+import { formatPlantClock, plantGreeting } from "@/domain/time";
 import { haptic } from "@/platform/native";
 import type { DashboardModel } from "@/services/snapshot";
 
@@ -49,7 +49,7 @@ export function DashboardScreen({
   }
 
   const greeting = plantGreeting(now, profile.timeZone);
-  const clockLabel = model?.clockLabel ?? "";
+  const clockLabel = formatPlantClock(now, profile.timeZone);
   const ago = model ? formatAgo(model.updatedAt, now) : "waiting";
   const liveLabel = profile.mode === "demo" ? "DEMO" : "LIVE";
 
