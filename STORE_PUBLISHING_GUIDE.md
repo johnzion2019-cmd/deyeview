@@ -1,6 +1,6 @@
 # DeyeView store publishing guide
 
-DeyeView `1.0.0` (`com.deyeview.app`) is a Capacitor app. The phone talks to Deye Cloud and Open-Meteo directly. There is no DeyeView account server. Support mail is [johnzion2019@gmail.com](mailto:johnzion2019@gmail.com).
+DeyeView `1.0.1` (`com.deyeview.app`) is a Capacitor app. The phone talks to Deye Cloud and Open-Meteo directly. There is no DeyeView account server. Support mail is [johnzion2019@gmail.com](mailto:johnzion2019@gmail.com).
 
 Host these files at stable HTTPS URLs and paste those URLs into both consoles:
 
@@ -88,7 +88,7 @@ Create an upload keystore once and store it outside the repo:
 ```bash
 keytool -genkeypair -v \
   -keystore deyeview-upload.keystore \
-  -alias deyeview \
+  -alias upload \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
@@ -98,7 +98,7 @@ GitHub Actions repository secrets:
 | --- | --- |
 | `ANDROID_KEYSTORE_BASE64` | `base64 -w 0 deyeview-upload.keystore` (macOS: `base64 < deyeview-upload.keystore`) |
 | `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_ALIAS` | `deyeview` |
+| `ANDROID_KEY_ALIAS` | `upload` |
 | `ANDROID_KEY_PASSWORD` | Key password |
 
 `.github/workflows/android-build.yml` always builds a debug APK. When `ANDROID_KEYSTORE_BASE64` is set it also builds a signed release AAB. Play App Signing should stay enabled; upload the AAB and let Google hold the app signing key. Enroll in Play App Signing on the first production upload and keep the upload keystore backup offline.
@@ -108,7 +108,7 @@ Local equivalent:
 ```bash
 export ANDROID_KEYSTORE_PATH="$PWD/deyeview-upload.keystore"
 export ANDROID_KEYSTORE_PASSWORD="…"
-export ANDROID_KEY_ALIAS="deyeview"
+export ANDROID_KEY_ALIAS="upload"
 export ANDROID_KEY_PASSWORD="…"
 cd android && ./gradlew bundleRelease
 ```
