@@ -1,16 +1,26 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #10211c;
-  --color-panel: #173028;
-  --color-marigold: #f0b429;
-  --color-lime: #d6f25c;
-  --color-tide: #8ed9cb;
-  --color-clay: #e07a5f;
-  --color-mist: #e8f2ec;
-  --color-muted: #9bb0a6;
-  --font-display: "Fraunces", Georgia, serif;
+  --color-ink: #070b14;
+  --color-panel: #121a2b;
+  --color-marigold: #f5d76e;
+  --color-lime: #3dd68c;
+  --color-tide: #49d2ff;
+  --color-clay: #ff5d73;
+  --color-mist: #e8eefc;
+  --color-muted: #93a0bd;
+  --color-primary: #4c8dff;
+  --color-primary-foreground: #04101f;
+  --font-display: "Outfit", "Avenir Next", "Segoe UI", sans-serif;
   --font-sans: "Outfit", "Avenir Next", "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+:root {
+  /* Fallback padding when Android WebView reports 0 insets on API 15/16 edge-to-edge. */
+  --sat: max(2.5rem, calc(env(safe-area-inset-top, 0px) + 0.65rem));
+  --sab: max(0.5rem, env(safe-area-inset-bottom, 0px));
+  color-scheme: dark;
 }
 
 html,
@@ -22,8 +32,9 @@ body,
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 500px at 50% -10%, rgba(240, 180, 41, 0.16), transparent 55%),
-    #071410;
+    radial-gradient(1100px 480px at 50% -12%, rgba(76, 141, 255, 0.16), transparent 55%),
+    radial-gradient(700px 360px at 100% 0%, rgba(255, 154, 92, 0.08), transparent 42%),
+    var(--color-ink);
   color: var(--color-mist);
   font-family: var(--font-sans);
 }
@@ -33,7 +44,7 @@ body {
   max-width: 480px;
   min-height: 100dvh;
   background: var(--color-ink);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 1px rgba(148, 176, 220, 0.08);
 }
 
 button,
@@ -43,10 +54,35 @@ select {
 }
 
 ::selection {
-  background: rgba(240, 180, 41, 0.35);
+  background: rgba(76, 141, 255, 0.35);
+}
+
+.glass {
+  background: rgba(12, 20, 36, 0.78);
+  border: 1px solid rgba(148, 176, 220, 0.16);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+@keyframes flowdash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.flow-dash {
+  animation: flowdash 1.6s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .flow-dash {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

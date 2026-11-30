@@ -15,8 +15,10 @@ export function SettingsScreen({
   onEdit,
   onMode,
   onClear,
+  embedded = false,
 }: {
   profile: PlantProfile;
+  embedded?: boolean;
   onBack: () => void;
   onEdit: () => void;
   onMode: (mode: PlantProfile["mode"]) => void;
@@ -70,14 +72,16 @@ export function SettingsScreen({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button type="button" className="grid size-11 place-items-center rounded-full" onClick={onBack} aria-label="Back to dashboard">
-          <ChevronLeft />
-        </button>
-        <h1 className="font-display text-3xl">Settings</h1>
+    <div className="flex min-h-full flex-col">
+      <header className="flex items-center gap-2 px-3 pt-[var(--sat)]">
+        {embedded ? null : (
+          <button type="button" className="grid size-11 place-items-center rounded-full" onClick={onBack} aria-label="Back to dashboard">
+            <ChevronLeft />
+          </button>
+        )}
+        <h1 className="text-2xl font-semibold">Settings</h1>
       </header>
-      <div className="space-y-6 px-5 py-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="space-y-6 px-5 py-4 pb-6">
         <section className="space-y-3">
           <h2 className="text-xs uppercase tracking-[0.16em] text-muted">This plant</h2>
           <div className="rounded-3xl bg-panel p-4 ring-1 ring-white/10">
@@ -167,7 +171,7 @@ export function SettingsScreen({
             if (versionTaps.current >= ADS_DEV_TOGGLE_TAPS) setDevAds(true);
           }}
         >
-          DeyeView 1.0.3 · com.deyeview.app
+          DeyeView 1.0.4 · com.deyeview.app
         </button>
       </div>
       <Dialog open={adChoiceNote != null} onOpenChange={(open) => { if (!open) setAdChoiceNote(null); }}>

@@ -125,7 +125,7 @@ export function SetupScreen({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="flex items-center gap-2 px-3 pt-[var(--sat)]">
         <button type="button" className="grid size-11 place-items-center rounded-full text-mist" onClick={step === 0 ? onCancel : () => setStep((value) => value - 1)} aria-label={step === 0 ? "Close setup" : "Back"}>
           <ChevronLeft />
         </button>
@@ -289,7 +289,7 @@ export function SetupScreen({
         ) : null}
         {error ? <p className="rounded-2xl bg-clay/15 px-3 py-2 text-sm text-clay">{error}</p> : null}
       </div>
-      <footer className="px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+      <footer className="px-5 pb-[max(1rem,var(--sab))] pt-2">
         {step < STEPS.length - 1 ? (
           <Button className="w-full" size="lg" onClick={next}>
             Continue

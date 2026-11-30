@@ -10,6 +10,7 @@ import {
   type AdmobConsentInfo,
 } from "@capacitor-community/admob";
 import { Preferences } from "@capacitor/preferences";
+import { TAB_BAR_HEIGHT_PX } from "@/config/chrome";
 import {
   ADMOB_ENV,
   FALLBACK_BANNER_HEIGHT_PX,
@@ -325,7 +326,7 @@ export function startDashboardBanner(onHeight: (heightPx: number) => void): Bann
         adId,
         adSize: BannerAdSize.ADAPTIVE_BANNER,
         position: BannerAdPosition.BOTTOM_CENTER,
-        margin: 0,
+        margin: TAB_BAR_HEIGHT_PX,
         // The plugin's iOS testing flag swaps in the Android sample banner unit. Pass the platform unit instead.
         isTesting: false,
         npa: ready.npa,

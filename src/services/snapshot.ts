@@ -27,6 +27,7 @@ export type ForecastBundle = {
 
 export type DashboardModel = {
   sample: Sample;
+  today: EnergyTotals;
   hero: HeroPeriod;
   clockLabel: string;
   showcase: boolean;
@@ -72,6 +73,7 @@ export function composeDashboard(profile: PlantProfile, snapshot: EnergySnapshot
     profile.scene === "auto" ? plantHeroPeriod(snapshot.sample.ts, profile.timeZone) : profile.scene;
   return {
     sample: snapshot.sample,
+    today: snapshot.today,
     hero,
     clockLabel: formatPlantClock(snapshot.now, profile.timeZone),
     showcase: snapshot.showcase,

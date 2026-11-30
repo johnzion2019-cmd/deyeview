@@ -1,27 +1,89 @@
 import { useEffect, useState } from "react";
 import { Mark } from "@/components/Mark";
+import { TabBar, type AppTab } from "@/components/TabBar";
 import { DEMO_PROFILE } from "@/domain/profile";
 import type { PlantProfile } from "@/domain/types";
 import { haptic } from "@/platform/native";
 import { clearLocalData, loadProfile, saveProfile } from "@/platform/storage";
+import { AlertsScreen, deriveAlerts } from "@/screens/AlertsScreen";
 import { DashboardScreen } from "@/screens/DashboardScreen";
+import { HistoryScreen } from "@/screens/HistoryScreen";
+import { InverterScreen } from "@/screens/InverterScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { SetupScreen } from "@/screens/SetupScreen";
 import { WelcomeScreen } from "@/screens/WelcomeScreen";
+import { useDashboard } from "@/state/useDashboard";
 
-type Route = "welcome" | "setup" | "dashboard" | "settings";
+type Gate = "welcome" | "setup" | "app";
+
+function AppShell({
+  profile,
+  onProfile,
+  onSetup,
+  onCleared,
+}: {
+  profile: PlantProfile;
+  onProfile: (profile: PlantProfile) => void;
+  onSetup: () => void;
+  onCleared: () => void;
+}) {
+  const { model, error, loading, refreshing, secondsLeft, refreshNow } = useDashboard(profile, onProfile);
+  const [tab, setTab] = useState<AppTab>("overview");
+  const alerts = deriveAlerts(profile, model, error);
+
+  return (
+    <div className="flex h-dvh min-h-0 flex-col">
+      <div className={`min-h-0 flex-1 ${tab === "overview" ? "overflow-hidden" : "overflow-y-auto"}`}>
+        {tab === "overview" ? (
+          <DashboardScreen
+            profile={profile}
+            model={model}
+            error={error}
+            loading={loading}
+            refreshing={refreshing}
+            secondsLeft={secondsLeft}
+            onProfile={onProfile}
+            onSettings={() => setTab("settings")}
+            onConnect={onSetup}
+            onRefresh={refreshNow}
+          />
+        ) : null}
+        {tab === "history" ? <HistoryScreen profile={profile} model={model} error={error} onRefresh={refreshNow} /> : null}
+        {tab === "inverter" ? <InverterScreen profile={profile} model={model} error={error} onRefresh={refreshNow} /> : null}
+        {tab === "alerts" ? <AlertsScreen alerts={alerts} error={error} onRefresh={refreshNow} /> : null}
+        {tab === "settings" ? (
+          <SettingsScreen
+            profile={profile}
+            embedded
+            onBack={() => setTab("overview")}
+            onEdit={onSetup}
+            onMode={(mode) => {
+              void haptic("light");
+              onProfile({ ...profile, mode });
+            }}
+            onClear={async () => {
+              await clearLocalData();
+              onCleared();
+            }}
+          />
+        ) : null}
+      </div>
+      <TabBar tab={tab} onTab={setTab} alertCount={alerts.length} />
+    </div>
+  );
+}
 
 export function App() {
   const [booting, setBooting] = useState(true);
   const [profile, setProfile] = useState<PlantProfile | null>(null);
-  const [route, setRoute] = useState<Route>("welcome");
+  const [gate, setGate] = useState<Gate>("welcome");
 
   useEffect(() => {
     let alive = true;
     void loadProfile().then((stored) => {
       if (!alive) return;
       setProfile(stored);
-      setRoute(stored ? "dashboard" : "welcome");
+      setGate(stored ? "app" : "welcome");
       setBooting(false);
     });
     return () => {
@@ -29,10 +91,10 @@ export function App() {
     };
   }, []);
 
-  async function persist(next: PlantProfile, destination: Route = "dashboard") {
+  async function persist(next: PlantProfile, destination: Gate = "app") {
     setProfile(next);
     await saveProfile(next);
-    setRoute(destination);
+    setGate(destination);
   }
 
   if (booting) {
@@ -40,28 +102,28 @@ export function App() {
       <div className="grid min-h-dvh place-items-center">
         <div className="text-center">
           <Mark className="mx-auto size-16" />
-          <p className="mt-4 font-display text-2xl">DeyeView</p>
+          <p className="mt-4 text-2xl font-semibold">DeyeView</p>
         </div>
       </div>
     );
   }
 
-  if (route === "setup") {
+  if (gate === "setup") {
     return (
       <SetupScreen
         initial={profile && (profile.appId || profile.mode === "deye") ? profile : null}
-        onCancel={() => setRoute(profile ? "dashboard" : "welcome")}
+        onCancel={() => setGate(profile ? "app" : "welcome")}
         onSave={persist}
       />
     );
   }
 
-  if (!profile || route === "welcome") {
+  if (!profile || gate === "welcome") {
     return (
       <WelcomeScreen
         onConnect={() => {
           void haptic("light");
-          setRoute("setup");
+          setGate("setup");
         }}
         onDemo={() => {
           void haptic("success");
@@ -71,39 +133,20 @@ export function App() {
     );
   }
 
-  if (route === "settings") {
-    return (
-      <SettingsScreen
-        profile={profile}
-        onBack={() => setRoute("dashboard")}
-        onEdit={() => setRoute("setup")}
-        onMode={(mode) => {
-          void haptic("light");
-          void persist({ ...profile, mode });
-        }}
-        onClear={async () => {
-          await clearLocalData();
-          setProfile(null);
-          setRoute("welcome");
-        }}
-      />
-    );
-  }
-
   return (
-    <DashboardScreen
+    <AppShell
       profile={profile}
       onProfile={(next) => {
         setProfile(next);
         void saveProfile(next);
       }}
-      onSettings={() => {
+      onSetup={() => {
         void haptic("light");
-        setRoute("settings");
+        setGate("setup");
       }}
-      onConnect={() => {
-        void haptic("light");
-        setRoute("setup");
+      onCleared={() => {
+        setProfile(null);
+        setGate("welcome");
       }}
     />
   );

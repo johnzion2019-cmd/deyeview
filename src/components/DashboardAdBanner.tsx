@@ -24,7 +24,7 @@ export function DashboardAdBanner({ reservePx, onReserve }: { reservePx: number;
     <div
       aria-hidden="true"
       className="shrink-0"
-      style={{ height: `calc(${reservePx}px + env(safe-area-inset-bottom, 0px))` }}
+      style={{ height: `${reservePx}px` }}
     />
   );
 }

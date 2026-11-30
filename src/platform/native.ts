@@ -8,7 +8,7 @@ export async function bootNativeChrome(): Promise<void> {
   try {
     await StatusBar.setOverlaysWebView({ overlay: true });
     await StatusBar.setStyle({ style: Style.Light });
-    await StatusBar.setBackgroundColor({ color: "#10211c" });
+    await StatusBar.setBackgroundColor({ color: "#070b14" });
   } catch {
     /* Status bar plugin is unavailable on some webviews. */
   }

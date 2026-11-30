@@ -14,7 +14,7 @@ import { deyePasswordField, hashDeyePassword } from "@/domain/password";
 import { buildPayback } from "@/domain/payback";
 import { buildPlantRecords } from "@/domain/records";
 import { emptyEnergy, integrateSamples } from "@/domain/integrate";
-import { zonedTimeToUtc } from "@/domain/time";
+import { formatPlantClock, plantGreeting, zonedTimeToUtc } from "@/domain/time";
 import type { EnergyTotals } from "@/domain/types";
 
 const cfg: SimConfig = {
@@ -367,5 +367,21 @@ describe("money format", () => {
   it("formats pesos and dollars", () => {
     expect(formatMoney(16.5, "PHP")).toContain("16.50");
     expect(formatMoney(16.5, "USD")).toContain("16.50");
+  });
+});
+
+describe("plant greeting and clock", () => {
+  it("uses the plant timezone for morning, afternoon, and evening", () => {
+    const morning = zonedTimeToUtc({ year: 2026, month: 11, day: 30, hour: 8, minute: 0 }, "Asia/Manila");
+    const afternoon = zonedTimeToUtc({ year: 2026, month: 11, day: 30, hour: 15, minute: 0 }, "Asia/Manila");
+    const evening = zonedTimeToUtc({ year: 2026, month: 11, day: 30, hour: 19, minute: 0 }, "Asia/Manila");
+    expect(plantGreeting(morning, "Asia/Manila")).toBe("Good Morning");
+    expect(plantGreeting(afternoon, "Asia/Manila")).toBe("Good Afternoon");
+    expect(plantGreeting(evening, "Asia/Manila")).toBe("Good Evening");
+  });
+
+  it("labels Asia/Manila clocks as PHT", () => {
+    const ts = zonedTimeToUtc({ year: 2026, month: 11, day: 30, hour: 19, minute: 7 }, "Asia/Manila");
+    expect(formatPlantClock(ts, "Asia/Manila")).toBe("7:07 PM PHT");
   });
 });

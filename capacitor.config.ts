@@ -21,7 +21,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchAutoHide: false,
       launchShowDuration: 0,
-      backgroundColor: "#10211c",
+      backgroundColor: "#070b14",
       androidSplashResourceName: "splash",
       showSpinner: false,
       splashFullScreen: true,
@@ -29,7 +29,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       style: "LIGHT",
-      backgroundColor: "#10211c",
+      backgroundColor: "#070b14",
       overlaysWebView: true,
     },
   },

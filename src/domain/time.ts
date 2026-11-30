@@ -110,9 +110,17 @@ export function formatPlantClock(ts: number, timeZone: string): string {
     minute: "2-digit",
     hour12: true,
   }).format(new Date(ts));
+  if (timeZone === "Asia/Manila") return `${time} PHT`;
   const zone =
     new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
       .formatToParts(new Date(ts))
       .find((part) => part.type === "timeZoneName")?.value ?? timeZone;
   return `${time} ${zone}`;
+}
+
+export function plantGreeting(ts: number, timeZone: string): "Good Morning" | "Good Afternoon" | "Good Evening" {
+  const hour = zonedParts(ts, timeZone).hour;
+  if (hour < 5 || hour >= 18) return "Good Evening";
+  if (hour < 12) return "Good Morning";
+  return "Good Afternoon";
 }
