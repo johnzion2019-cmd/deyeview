@@ -4,7 +4,7 @@ import { cycleStartDayInMonth, cycleWindow } from "@/domain/billing";
 import { batteryFlowState, estimateBatteryRuntime, formatBatteryChip, formatBatteryPower } from "@/domain/battery";
 import { buildEarningsCsv, csvFilename } from "@/domain/csv";
 import { chooseDemoClock, pvPowerW, type SimConfig } from "@/domain/demo";
-import { DeyeClient, dailyEnergyFromDeye, mapMeasurePoints, parseStationHistory, resolveDeyeBaseUrl, sampleFromDeye, stationDailyHistoryRange } from "@/domain/deye";
+import { DeyeClient, dailyEnergyFromDeye, mapMeasurePoints, parseStationHistory, resolveDeyeBaseUrl, sampleFromDeye, stationDailyHistoryRange, stationMonthlyHistoryRange } from "@/domain/deye";
 import { formatKw } from "@/domain/format";
 import { hasPvStringData, pvStringsFromSample, stringPowerWatts } from "@/domain/pv-strings";
 import { buildEarningsReport, dayEarnings, selfSuppliedKwh } from "@/domain/earnings";
@@ -341,6 +341,36 @@ describe("demo sun and Deye parsing", () => {
     const range = stationDailyHistoryRange(now, "Asia/Manila");
     expect(range.startAt).toBe("2026-10-31");
     expect(range.endAt).toBe("2026-11-29");
+  });
+
+  it("parses daily station history from a date stamp when year/month/day are missing", () => {
+    const daily = parseStationHistory(
+      {
+        data: {
+          stationDataItems: [
+            { timeStamp: "2026-11-28", consumptionValue: 45.2, generationValue: 52.1, purchaseValue: 0, chargeValue: 12 },
+          ],
+        },
+      },
+      2,
+    );
+    expect(daily[0]).toMatchObject({ period: "2026-11-28", grain: "day", loadKwh: 45.2, productionKwh: 52.1 });
+  });
+
+  it("parses daily station history from an epoch timestamp in the plant timezone", () => {
+    const daily = parseStationHistory(
+      { stationDataItems: [{ timeStamp: 1_795_996_800_000, consumptionValue: 48.3, generationValue: 51 }] },
+      2,
+      "Asia/Manila",
+    );
+    expect(daily[0]).toMatchObject({ period: "2026-11-30", grain: "day", loadKwh: 48.3, productionKwh: 51 });
+  });
+
+  it("keeps the monthly station history window inside 12 months", () => {
+    const now = Date.UTC(2026, 10, 30, 2, 58, 0);
+    const range = stationMonthlyHistoryRange(now, "Asia/Manila");
+    expect(range.startAt).toBe("2026-01");
+    expect(range.endAt).toBe("2026-11");
   });
 
 

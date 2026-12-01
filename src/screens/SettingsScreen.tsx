@@ -171,7 +171,7 @@ export function SettingsScreen({
             if (versionTaps.current >= ADS_DEV_TOGGLE_TAPS) setDevAds(true);
           }}
         >
-          DeyeView 1.0.4 · com.deyeview.app
+          DeyeView 1.0.5 · com.deyeview.app
         </button>
       </div>
       <Dialog open={adChoiceNote != null} onOpenChange={(open) => { if (!open) setAdChoiceNote(null); }}>

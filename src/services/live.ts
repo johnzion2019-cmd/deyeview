@@ -1,4 +1,4 @@
-import { DeyeClient, dailyEnergyFromDeye, energyFromHistoryPoint, parseStationHistory, sampleFromDeye, stationDailyHistoryRange } from "@/domain/deye";
+import { DeyeClient, dailyEnergyFromDeye, energyFromHistoryPoint, parseStationHistory, sampleFromDeye, stationDailyHistoryRange, stationMonthlyHistoryRange } from "@/domain/deye";
 import { emptyEnergy, mergeEnergyTotals } from "@/domain/integrate";
 import { postDeye } from "@/platform/http";
 import { zonedParts } from "@/domain/time";
@@ -63,16 +63,16 @@ export async function fetchLiveSnapshot(profile: PlantProfile): Promise<LiveResu
     const range = stationDailyHistoryRange(now, profile.timeZone);
     try {
       const daily = await client.stationHistory(Number(stationId), 2, range.startAt, range.endAt);
-      for (const row of parseStationHistory(daily, 2)) {
+      for (const row of parseStationHistory(daily, 2, profile.timeZone)) {
         if (row.grain === "day") days[row.period] = energyFromHistoryPoint(row);
       }
     } catch {
       /* A live reading is still useful if history is delayed. */
     }
     try {
-      const monthStart = zonedParts(now - 370 * 86_400_000, profile.timeZone).ymd.slice(0, 7);
-      const monthly = await client.stationHistory(Number(stationId), 3, monthStart, todayYmd.slice(0, 7));
-      for (const row of parseStationHistory(monthly, 3)) {
+      const monthsRange = stationMonthlyHistoryRange(now, profile.timeZone);
+      const monthly = await client.stationHistory(Number(stationId), 3, monthsRange.startAt, monthsRange.endAt);
+      for (const row of parseStationHistory(monthly, 3, profile.timeZone)) {
         if (row.grain === "month") months[row.period] = energyFromHistoryPoint(row);
       }
     } catch {
