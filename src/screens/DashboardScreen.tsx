@@ -4,9 +4,10 @@ import { CardShell } from "@/components/CardShell";
 import { DashboardAdBanner } from "@/components/DashboardAdBanner";
 import { EnergyFlow } from "@/components/EnergyFlow";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { monthSavingsHeadline } from "@/domain/earnings";
 import { formatAgo, formatKwh, formatMoney } from "@/domain/format";
 import type { PlantProfile, SceneMode } from "@/domain/types";
-import { formatPlantClock, plantGreeting } from "@/domain/time";
+import { formatPlantClock, plantGreeting, zonedParts } from "@/domain/time";
 import { haptic } from "@/platform/native";
 import type { DashboardModel } from "@/services/snapshot";
 
@@ -103,36 +104,7 @@ export function DashboardScreen({
               <EnergyFlow sample={model.sample} hero={model.hero} scene={profile.scene} photo={profile.housePhoto} showcase={model.showcase} onScene={(scene) => void setScene(scene)} />
               <ForecastCard model={model} />
               <EnergySummary model={model} />
-              <CardShell title="Savings" aside={span === "day" ? "Today" : model.cycleLabel}>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="tabular text-3xl font-semibold">{formatMoney(span === "day" ? model.todayEarnings.total : model.cycleEarnings.total, profile.currency)}</p>
-                  <div className="flex rounded-full bg-black/25 p-1 text-xs" role="group" aria-label="Savings period">
-                    {(["day", "month"] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`rounded-full px-3 py-1.5 capitalize ${span === option ? "bg-primary text-primary-foreground" : "text-muted"}`}
-                        onClick={() => {
-                          setSpan(option);
-                          void haptic("light");
-                        }}
-                        aria-pressed={span === option}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <p className="mt-2 text-sm text-muted">
-                  {span === "day"
-                    ? `${formatKwh(model.todayEarnings.selfSuppliedKwh)} kWh kept off the grid today`
-                    : `${model.cycleLabel} · ${formatKwh(model.cycleEarnings.selfSuppliedKwh)} kWh self-supplied`}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {formatMoney(profile.ratePerKwh, profile.currency)} / kWh
-                  {profile.feedInRate > 0 ? ` · feed-in ${formatMoney(profile.feedInRate, profile.currency)}` : ""}
-                </p>
-              </CardShell>
+              <SavingsCard model={model} profile={profile} now={now} span={span} onSpan={setSpan} />
               <p className="text-center text-[11px] leading-relaxed text-muted">
                 {model.clockLabel}
                 {model.weatherLabel ? ` · ${model.weatherLabel}` : ""}
@@ -200,3 +172,71 @@ function EnergySummary({ model }: { model: DashboardModel }) {
   );
 }
 
+function SavingsCard({
+  model,
+  profile,
+  now,
+  span,
+  onSpan,
+}: {
+  model: DashboardModel;
+  profile: PlantProfile;
+  now: number;
+  span: "day" | "month";
+  onSpan: (span: "day" | "month") => void;
+}) {
+  const todayYmd = zonedParts(now, profile.timeZone).ymd;
+  const monthView = monthSavingsHeadline(model.report.monthly, todayYmd);
+  const amount = span === "day" ? model.todayEarnings.total : (monthView?.headline.total ?? model.cycleEarnings.total);
+  const aside = span === "day" ? "Today" : (monthView?.headline.label ?? model.cycleLabel);
+  return (
+    <CardShell title="Savings" aside={aside}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="tabular text-3xl font-semibold">{formatMoney(amount, profile.currency)}</p>
+        <div className="flex rounded-full bg-black/25 p-1 text-xs" role="group" aria-label="Savings period">
+          {(["day", "month"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`rounded-full px-3 py-1.5 capitalize ${span === option ? "bg-primary text-primary-foreground" : "text-muted"}`}
+              onClick={() => {
+                onSpan(option);
+                void haptic("light");
+              }}
+              aria-pressed={span === option}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      </div>
+      {span === "day" ? (
+        <p className="mt-2 text-sm text-muted">{formatKwh(model.todayEarnings.selfSuppliedKwh)} kWh kept off the grid today</p>
+      ) : monthView ? (
+        <div className="mt-2 space-y-1 text-sm text-muted">
+          <p>
+            {formatKwh(monthView.headline.loadKwh)} kWh used · {formatKwh(monthView.headline.selfSuppliedKwh)} kWh self-supplied
+          </p>
+          {monthView.headlineIsPrevious && monthView.current ? (
+            <p className="text-xs">
+              {monthView.current.label} so far · {formatMoney(monthView.current.total, profile.currency)} · {formatKwh(monthView.current.loadKwh)} kWh used
+            </p>
+          ) : null}
+          {!monthView.headlineIsPrevious && monthView.previous ? (
+            <p className="text-xs">
+              {monthView.previous.label} · {formatMoney(monthView.previous.total, profile.currency)} · {formatKwh(monthView.previous.loadKwh)} kWh used
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-muted">
+          {model.cycleLabel} · {formatKwh(model.cycleEarnings.selfSuppliedKwh)} kWh self-supplied
+        </p>
+      )}
+      <p className="mt-1 text-xs text-muted">
+        {formatMoney(profile.ratePerKwh, profile.currency)} / kWh
+        {profile.feedInRate > 0 ? ` · feed-in ${formatMoney(profile.feedInRate, profile.currency)}` : ""}
+      </p>
+    </CardShell>
+  );
+}

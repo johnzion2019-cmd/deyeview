@@ -43,27 +43,44 @@ export function HistoryScreen({
     <div className="space-y-3 px-4 pb-5 pt-[var(--sat)]">
       <div>
         <h1 className="text-2xl font-semibold">History</h1>
-        <p className="mt-1 text-sm text-muted">Thirty-day generation, records, and payback on this device.</p>
+        <p className="mt-1 text-sm text-muted">Thirty-day generation and consumption, records, and payback on this device.</p>
       </div>
       {error ? <p className="rounded-2xl bg-clay/15 px-4 py-3 text-sm text-clay">{error}</p> : null}
       {!model ? (
         <p className="text-sm text-muted">History will fill in after the first reading.</p>
       ) : (
         <>
-          <CardShell title="30-day generation" aside={`${model.chart.length} days`}>
+          <CardShell title="30-day history" aside={`${model.chart.length} days`}>
             {model.chart.length === 0 ? (
               <p className="text-sm text-muted">History will fill in after the first station sync.</p>
             ) : (
-              <div className="flex h-28 items-end gap-[3px]" aria-label="Daily production">
-                {model.chart.map((day) => {
-                  const max = Math.max(...model.chart.map((item) => item.productionKwh), 0.1);
-                  return (
-                    <div key={day.period} className="flex h-full flex-1 items-end" title={`${day.label}: ${day.productionKwh.toFixed(1)} kWh`}>
-                      <div className="w-full rounded-t bg-lime/85" style={{ height: `${Math.max(6, (day.productionKwh / max) * 100)}%` }} />
-                    </div>
-                  );
-                })}
-              </div>
+              <>
+                <div className="mb-2 flex gap-3 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-lime/85" /> Generation</span>
+                  <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm bg-amber-300/85" /> Consumption</span>
+                </div>
+                <div className="flex h-28 items-end gap-[3px]" aria-label="Daily generation and consumption">
+                  {model.chart.map((day) => {
+                    const max = Math.max(...model.chart.flatMap((item) => [item.productionKwh, item.loadKwh]), 0.1);
+                    return (
+                      <div key={day.period} className="flex h-full flex-1 items-end gap-px" title={`${day.label}: generated ${day.productionKwh.toFixed(1)} kWh, used ${day.loadKwh.toFixed(1)} kWh`}>
+                        <div className="w-1/2 rounded-t bg-lime/85" style={{ height: `${Math.max(6, (day.productionKwh / max) * 100)}%` }} />
+                        <div className="w-1/2 rounded-t bg-amber-300/85" style={{ height: `${Math.max(6, (day.loadKwh / max) * 100)}%` }} />
+                      </div>
+                    );
+                  })}
+                </div>
+                <ol className="mt-3 max-h-64 space-y-1 overflow-y-auto text-sm">
+                  {[...model.chart].reverse().map((day) => (
+                    <li key={day.period} className="flex items-baseline justify-between gap-3 border-b border-white/5 py-1.5 last:border-0">
+                      <span className="text-muted">{day.label}</span>
+                      <span className="tabular text-xs text-mist">
+                        Gen {formatKwh(day.productionKwh)} · Use {formatKwh(day.loadKwh)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </>
             )}
           </CardShell>
           <div className="grid grid-cols-3 gap-2" aria-label="Records">

@@ -7,7 +7,7 @@ import { chooseDemoClock, pvPowerW, type SimConfig } from "@/domain/demo";
 import { DeyeClient, dailyEnergyFromDeye, mapMeasurePoints, parseStationHistory, resolveDeyeBaseUrl, sampleFromDeye, stationDailyHistoryRange, stationMonthlyHistoryRange } from "@/domain/deye";
 import { formatKw } from "@/domain/format";
 import { hasPvStringData, pvStringsFromSample, stringPowerWatts } from "@/domain/pv-strings";
-import { buildEarningsReport, dayEarnings, selfSuppliedKwh } from "@/domain/earnings";
+import { buildEarningsReport, dayEarnings, monthSavingsHeadline, selfSuppliedKwh } from "@/domain/earnings";
 import { estimateGenerationKwh } from "@/domain/forecast";
 import { formatMoney } from "@/domain/format";
 import { deyePasswordField, hashDeyePassword } from "@/domain/password";
@@ -54,6 +54,30 @@ describe("savings", () => {
     expect(earned.consumptionSavings).toBe(115.5);
     expect(earned.feedInEarnings).toBe(4);
     expect(earned.total).toBe(119.5);
+  });
+
+  it("headlines last month on the first days of a new billing month", () => {
+    const report = buildEarningsReport({
+      today: energy({ loadKwh: 11, productionKwh: 5, dischargeKwh: 8, chargeKwh: 2 }),
+      tariff: 16.5,
+      now: Date.UTC(2026, 11, 1, 0, 13), // Dec 1 08:13 PHT
+      timeZone: "Asia/Manila",
+      liveDays: {
+        "2026-11-29": energy({ loadKwh: 20, productionKwh: 18 }),
+        "2026-11-30": energy({ loadKwh: 22, productionKwh: 19 }),
+        "2026-12-01": energy({ loadKwh: 11, productionKwh: 5 }),
+      },
+      liveMonths: {
+        "2026-11": energy({ loadKwh: 748, productionKwh: 690 }),
+        "2026-12": energy({ loadKwh: 11, productionKwh: 5 }),
+      },
+    });
+    const view = monthSavingsHeadline(report.monthly, "2026-12-01");
+    expect(view?.headline.period).toBe("2026-11");
+    expect(view?.headlineIsPrevious).toBe(true);
+    expect(view?.headline.loadKwh).toBeGreaterThan(20);
+    expect(view?.current?.period).toBe("2026-12");
+    expect(report.daily.filter((day) => day.loadKwh > 0).length).toBeGreaterThanOrEqual(3);
   });
 });
 

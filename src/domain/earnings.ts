@@ -142,3 +142,26 @@ export function buildEarningsReport(input: {
   const lifetimeTotal = roundMoney(monthly.reduce((sum, month) => sum + month.total, 0));
   return { today, daily, monthly, lifetimeTotal };
 }
+
+export function previousYearMonth(period: string): string | null {
+  const [year, month] = period.split("-").map(Number);
+  if (!year || !month) return null;
+  return month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+}
+
+/** On the first days of a calendar month, the Month toggle should still show last month's consumption. */
+export function monthSavingsHeadline(
+  monthly: MonthlyEarnings[],
+  todayYmd: string,
+): { current: MonthlyEarnings | null; previous: MonthlyEarnings | null; headline: MonthlyEarnings; headlineIsPrevious: boolean } | null {
+  if (!monthly.length) return null;
+  const currentPeriod = todayYmd.slice(0, 7);
+  const previousPeriod = previousYearMonth(currentPeriod);
+  const current = monthly.find((item) => item.period === currentPeriod) ?? null;
+  const previous = previousPeriod ? monthly.find((item) => item.period === previousPeriod) ?? null : null;
+  const dayOfMonth = Number(todayYmd.slice(8, 10));
+  const headlineIsPrevious = Boolean(previous && previous.total > 0 && (current == null || dayOfMonth <= 2));
+  const headline = (headlineIsPrevious ? previous : current) ?? previous ?? current ?? monthly[monthly.length - 1];
+  if (!headline) return null;
+  return { current, previous, headline, headlineIsPrevious };
+}
