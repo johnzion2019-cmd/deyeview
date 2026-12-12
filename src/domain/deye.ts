@@ -1,7 +1,7 @@
 import { deyePasswordField } from "@/domain/password";
 import { zonedParts } from "@/domain/time";
 import { stringPowerWatts } from "@/domain/pv-strings";
-import type { EnergyTotals, GridStatus, Sample, StoredToken } from "@/domain/types";
+import type { EnergyTotals, GridStatus, PowerPoint, Sample, StoredToken } from "@/domain/types";
 
 /**
  * Deye Cloud Open API v1.0 client.
@@ -86,6 +86,10 @@ const KEY_MAP: Record<string, string> = {
   totalgridpower: "gridW",
   gridpower: "gridW",
   batteryvoltage: "batteryV",
+  batterycurrent: "batteryA",
+  temperaturebattery: "batteryTemp",
+  batterytemp: "batteryTemp",
+  batterytemperature: "batteryTemp",
   gridvoltage: "acV",
   acvoltage: "acV",
   gridfrequency: "acHz",
@@ -437,6 +441,8 @@ export function sampleFromDeye(deviceBody: unknown, stationBody: unknown, fallba
     batteryW,
     batterySoc: soc,
     batteryV: typeof mapped.batteryV === "number" ? mapped.batteryV : null,
+    batteryA: typeof mapped.batteryA === "number" ? mapped.batteryA : null,
+    batteryTemp: typeof mapped.batteryTemp === "number" ? mapped.batteryTemp : null,
     acV,
     acHz,
     operatingMode: labelMode(typeof mapped.mode === "string" ? mapped.mode : null),
@@ -557,6 +563,26 @@ export function parseStationHistory(body: unknown, granularity: number, timeZone
     });
   }
   return energy;
+}
+
+/** Granularity-1 station history: today's power frames for the Solar vs Load chart. */
+export function parseStationPower(body: unknown): PowerPoint[] {
+  const rows = asArray(body, ["stationDataItems", "dataList", "list", "items"]);
+  const points: PowerPoint[] = [];
+  for (const row of rows) {
+    const ts = stampFrom(row);
+    if (ts == null) continue;
+    const pvW = num(row.generationPower);
+    const loadW = num(row.consumptionPower);
+    if (pvW == null && loadW == null) continue;
+    points.push({
+      ts,
+      pvW: Math.max(0, pvW ?? 0),
+      loadW: Math.max(0, loadW ?? 0),
+      soc: num(row.batterySOC ?? row.batterySoc),
+    });
+  }
+  return points.sort((a, b) => a.ts - b.ts);
 }
 
 export class DeyeClient {

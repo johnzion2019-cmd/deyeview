@@ -3,13 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { CardShell } from "@/components/CardShell";
 import { DashboardAdBanner } from "@/components/DashboardAdBanner";
 import { EnergyFlow } from "@/components/EnergyFlow";
+import { BatteryCard, CycleCards, EarningsCard, HealthCard, ProductionGauge, SolarLoadChart, StringsCard } from "@/components/OverviewSections";
 import { PullToRefresh } from "@/components/PullToRefresh";
-import { monthSavingsHeadline } from "@/domain/earnings";
-import { formatAgo, formatKwh, formatMoney } from "@/domain/format";
+import { formatAgo, formatKwh } from "@/domain/format";
 import type { PlantProfile, SceneMode } from "@/domain/types";
-import { formatPlantClock, plantGreeting, zonedParts } from "@/domain/time";
+import { formatPlantClock, plantGreeting } from "@/domain/time";
 import { haptic } from "@/platform/native";
 import type { DashboardModel } from "@/services/snapshot";
+import { deriveAlerts } from "@/screens/AlertsScreen";
 
 export function DashboardScreen({
   profile,
@@ -34,7 +35,6 @@ export function DashboardScreen({
   onConnect: () => void;
   onRefresh: () => Promise<void>;
 }) {
-  const [span, setSpan] = useState<"day" | "month">("day");
   const [adReservePx, setAdReservePx] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const onAdReserve = useCallback((px: number) => setAdReservePx(px), []);
@@ -53,6 +53,7 @@ export function DashboardScreen({
   const clockLabel = formatPlantClock(now, profile.timeZone);
   const ago = model ? formatAgo(model.updatedAt, now) : "waiting";
   const liveLabel = profile.mode === "demo" ? "DEMO" : "LIVE";
+  const alertCount = deriveAlerts(profile, model, error).length;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -89,7 +90,8 @@ export function DashboardScreen({
         ) : null}
       </header>
       <PullToRefresh onRefresh={onRefresh}>
-        <div className={`space-y-3 px-4 py-3 ${adReservePx > 0 ? "pb-3" : "pb-4"}`}>
+        {/* The ad slot below already reserves the banner; pb-24 keeps System Health clear of the banner edge and tab bar on every phone. */}
+        <div className="space-y-3 px-4 pb-24 pt-3">
           {loading && !model ? <p className="py-16 text-center text-sm text-muted">Reading the roof…</p> : null}
           {error ? (
             <div className="rounded-3xl border border-clay/30 bg-clay/15 px-4 py-3 text-sm text-clay">
@@ -104,7 +106,13 @@ export function DashboardScreen({
               <EnergyFlow sample={model.sample} hero={model.hero} scene={profile.scene} photo={profile.housePhoto} showcase={model.showcase} onScene={(scene) => void setScene(scene)} />
               <ForecastCard model={model} />
               <EnergySummary model={model} />
-              <SavingsCard model={model} profile={profile} now={now} span={span} onSpan={setSpan} />
+              <BatteryCard model={model} profile={profile} />
+              <StringsCard model={model} profile={profile} />
+              <ProductionGauge model={model} profile={profile} />
+              <SolarLoadChart model={model} profile={profile} />
+              <EarningsCard model={model} profile={profile} onProfile={onProfile} />
+              <CycleCards model={model} profile={profile} />
+              <HealthCard model={model} profile={profile} error={error} alertCount={alertCount} />
               <p className="text-center text-[11px] leading-relaxed text-muted">
                 {model.clockLabel}
                 {model.weatherLabel ? ` · ${model.weatherLabel}` : ""}
@@ -168,75 +176,6 @@ function EnergySummary({ model }: { model: DashboardModel }) {
           </div>
         ))}
       </div>
-    </CardShell>
-  );
-}
-
-function SavingsCard({
-  model,
-  profile,
-  now,
-  span,
-  onSpan,
-}: {
-  model: DashboardModel;
-  profile: PlantProfile;
-  now: number;
-  span: "day" | "month";
-  onSpan: (span: "day" | "month") => void;
-}) {
-  const todayYmd = zonedParts(now, profile.timeZone).ymd;
-  const monthView = monthSavingsHeadline(model.report.monthly, todayYmd);
-  const amount = span === "day" ? model.todayEarnings.total : (monthView?.headline.total ?? model.cycleEarnings.total);
-  const aside = span === "day" ? "Today" : (monthView?.headline.label ?? model.cycleLabel);
-  return (
-    <CardShell title="Savings" aside={aside}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="tabular text-3xl font-semibold">{formatMoney(amount, profile.currency)}</p>
-        <div className="flex rounded-full bg-black/25 p-1 text-xs" role="group" aria-label="Savings period">
-          {(["day", "month"] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={`rounded-full px-3 py-1.5 capitalize ${span === option ? "bg-primary text-primary-foreground" : "text-muted"}`}
-              onClick={() => {
-                onSpan(option);
-                void haptic("light");
-              }}
-              aria-pressed={span === option}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </div>
-      {span === "day" ? (
-        <p className="mt-2 text-sm text-muted">{formatKwh(model.todayEarnings.selfSuppliedKwh)} kWh kept off the grid today</p>
-      ) : monthView ? (
-        <div className="mt-2 space-y-1 text-sm text-muted">
-          <p>
-            {formatKwh(monthView.headline.loadKwh)} kWh used · {formatKwh(monthView.headline.selfSuppliedKwh)} kWh self-supplied
-          </p>
-          {monthView.headlineIsPrevious && monthView.current ? (
-            <p className="text-xs">
-              {monthView.current.label} so far · {formatMoney(monthView.current.total, profile.currency)} · {formatKwh(monthView.current.loadKwh)} kWh used
-            </p>
-          ) : null}
-          {!monthView.headlineIsPrevious && monthView.previous ? (
-            <p className="text-xs">
-              {monthView.previous.label} · {formatMoney(monthView.previous.total, profile.currency)} · {formatKwh(monthView.previous.loadKwh)} kWh used
-            </p>
-          ) : null}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm text-muted">
-          {model.cycleLabel} · {formatKwh(model.cycleEarnings.selfSuppliedKwh)} kWh self-supplied
-        </p>
-      )}
-      <p className="mt-1 text-xs text-muted">
-        {formatMoney(profile.ratePerKwh, profile.currency)} / kWh
-        {profile.feedInRate > 0 ? ` · feed-in ${formatMoney(profile.feedInRate, profile.currency)}` : ""}
-      </p>
     </CardShell>
   );
 }

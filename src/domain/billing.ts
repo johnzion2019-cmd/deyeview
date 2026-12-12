@@ -75,3 +75,28 @@ export function cycleWindow(now: number, timeZone: string, startDayInput: number
     label: `${startLabel} – ${ordinal(endParts.day)} ${new Intl.DateTimeFormat("en", { month: "short", timeZone }).format(new Date(endTs - 60_000))}`,
   };
 }
+
+/** Grid emission factor used for the CO₂ Avoided tile (kg CO₂ per kWh generated). */
+export const CO2_KG_PER_KWH = 0.583;
+
+export function selfConsumptionPct(productionKwh: number, exportKwh: number): number {
+  if (productionKwh <= 0) return 0;
+  return Math.min(100, Math.max(0, ((productionKwh - exportKwh) / productionKwh) * 100));
+}
+
+export function cycleSavings(generatedKwh: number, tariff: number): number {
+  return Math.max(0, generatedKwh) * Math.max(0, tariff);
+}
+
+export function billEstimate(importKwh: number, daysElapsed: number, daysTotal: number, tariff: number) {
+  const imported = Math.max(0, importKwh);
+  const rate = Math.max(0, tariff);
+  const elapsed = Math.max(1, daysElapsed);
+  const bill = imported * rate;
+  const avgImportKwhPerDay = imported / elapsed;
+  return {
+    bill,
+    avgImportKwhPerDay,
+    projectedBill: avgImportKwhPerDay * Math.max(elapsed, daysTotal) * rate,
+  };
+}

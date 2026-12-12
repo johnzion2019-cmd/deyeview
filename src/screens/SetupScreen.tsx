@@ -66,6 +66,7 @@ export function SetupScreen({
       if (!Number.isFinite(draft.ratedW) || draft.ratedW < 100) return "Enter the inverter’s rated power in watts.";
       if (!Number.isFinite(draft.reserveSoc) || draft.reserveSoc < 0 || draft.reserveSoc > 90) return "Reserve should be between 0% and 90%.";
       if (!Number.isFinite(draft.systemCost) || draft.systemCost < 0) return "Install cost should be zero or more.";
+      if (!Number.isFinite(draft.dailyTargetKwh) || draft.dailyTargetKwh < 1) return "Enter a daily generation target of at least 1 kWh.";
     }
     if (index === 4) {
       if (!draft.city.trim()) return "Choose a city or type one.";
@@ -216,6 +217,9 @@ export function SetupScreen({
             </Field>
             <Field label="Reserve state of charge (%)" hint="Runtime is the time until the battery reaches this reserve while discharging.">
               <Input inputMode="numeric" value={String(draft.reserveSoc)} onChange={(event) => patch({ reserveSoc: Number(event.target.value) })} />
+            </Field>
+            <Field label="Daily generation target (kWh)" hint="Fills the target gauge on the overview.">
+              <Input inputMode="decimal" value={String(draft.dailyTargetKwh)} onChange={(event) => patch({ dailyTargetKwh: Number(event.target.value) })} />
             </Field>
             <Field label="System install cost" hint="Used only for the payback tracker. Use 0 to hide a date.">
               <Input inputMode="decimal" value={String(draft.systemCost)} onChange={(event) => patch({ systemCost: Number(event.target.value) })} />

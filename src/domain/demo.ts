@@ -153,6 +153,8 @@ export function simulateStep(ts: number, socIn: number, dtHours: number, cfg: Si
     batteryW,
     batterySoc: nextSoc,
     batteryV,
+    batteryA: batteryV > 0 ? -batteryW / batteryV : null,
+    batteryTemp: 27 + Math.min(8, Math.abs(batteryW) / 1000) + hash01(Math.floor(ts / 600_000)) * 1.5,
     acV,
     acHz,
     operatingMode: cfg.operatingMode,

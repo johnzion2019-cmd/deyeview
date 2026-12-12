@@ -23,6 +23,7 @@ export const DEMO_PROFILE: PlantProfile = {
   ratedW: 8000,
   reserveSoc: DEFAULT_BATTERY_RESERVE_SOC,
   systemCost: 280_000,
+  dailyTargetKwh: 30,
   city: "Dumaguete",
   lat: 9.3068,
   lon: 123.3054,
@@ -82,6 +83,7 @@ export function normalizeProfile(raw: unknown): PlantProfile | null {
     ratedW: Math.max(100, num(row.ratedW, DEMO_PROFILE.ratedW)),
     reserveSoc: Math.min(90, Math.max(0, num(row.reserveSoc, DEFAULT_BATTERY_RESERVE_SOC))),
     systemCost: Math.max(0, num(row.systemCost, 0)),
+    dailyTargetKwh: Math.max(1, num(row.dailyTargetKwh, defaultDailyTargetKwh(num(row.ratedW, DEMO_PROFILE.ratedW)))),
     city: str(row.city).trim(),
     lat: Math.min(90, Math.max(-90, num(row.lat, DEMO_PROFILE.lat))),
     lon: Math.min(180, Math.max(-180, num(row.lon, DEMO_PROFILE.lon))),
@@ -98,6 +100,12 @@ export function normalizeProfile(raw: unknown): PlantProfile | null {
         : null,
   };
   return profile;
+}
+
+/** About 4 peak-sun hours on the rated inverter size, rounded to a whole kWh. */
+export function defaultDailyTargetKwh(ratedW: number): number {
+  const kw = Number.isFinite(ratedW) && ratedW > 0 ? ratedW / 1000 : 8;
+  return Math.max(1, Math.round(kw * 4));
 }
 
 export function profileHasCredentials(profile: PlantProfile): boolean {

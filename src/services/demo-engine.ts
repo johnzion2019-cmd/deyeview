@@ -2,8 +2,8 @@ import { rollupMonths, addIntervalEnergy, buildDemoArchive } from "@/domain/arch
 import { emptyEnergy } from "@/domain/integrate";
 import { chooseDemoClock, simulateStep } from "@/domain/demo";
 import { simConfigFromProfile } from "@/domain/profile";
-import { zonedParts } from "@/domain/time";
-import type { EnergyTotals, PlantProfile, Sample } from "@/domain/types";
+import { startOfZonedDay, zonedParts } from "@/domain/time";
+import type { EnergyTotals, PlantProfile, PowerPoint, Sample } from "@/domain/types";
 import type { EnergySnapshot } from "@/services/snapshot";
 
 export class DemoEngine {
@@ -16,6 +16,7 @@ export class DemoEngine {
   private soc: number;
   private days: Record<string, EnergyTotals>;
   private sample: Sample;
+  private series: PowerPoint[];
 
   constructor(profile: PlantProfile, realNow: number) {
     this.zone = profile.timeZone;
@@ -30,6 +31,22 @@ export class DemoEngine {
     this.lastVirtual = clock.virtualNow;
     const painted = simulateStep(clock.virtualNow, archive.soc, 1 / 3600, this.cfg);
     this.sample = { ...painted.sample, batterySoc: archive.soc };
+    this.series = this.buildDaySeries(clock.virtualNow, archive.soc);
+  }
+
+  /** Replays today in 10-minute steps so the Solar vs Load chart has a full morning. */
+  private buildDaySeries(virtualNow: number, endSoc: number): PowerPoint[] {
+    const start = startOfZonedDay(virtualNow, this.zone);
+    const stepMs = 10 * 60_000;
+    const points: PowerPoint[] = [];
+    let soc = Math.max(20, endSoc - 15);
+    for (let ts = start; ts < virtualNow; ts += stepMs) {
+      const step = simulateStep(ts, soc, stepMs / 3_600_000, this.cfg);
+      soc = step.soc;
+      points.push({ ts, pvW: step.sample.pvW, loadW: step.sample.loadW, soc: step.sample.batterySoc });
+    }
+    points.push({ ts: virtualNow, pvW: this.sample.pvW, loadW: this.sample.loadW, soc: this.sample.batterySoc });
+    return points;
   }
 
   virtualNow(realNow: number): number {
@@ -43,11 +60,18 @@ export class DemoEngine {
     const previousYmd = zonedParts(this.lastVirtual, this.zone).ymd;
     const step = simulateStep(virtual, this.soc, dtHours, this.cfg);
     const ymd = zonedParts(virtual, this.zone).ymd;
-    if (ymd !== previousYmd) this.days[ymd] = emptyEnergy();
+    if (ymd !== previousYmd) {
+      this.days[ymd] = emptyEnergy();
+      this.series = [];
+    }
     this.days[ymd] = addIntervalEnergy(this.days[ymd] ?? emptyEnergy(), step.sample, dtHours);
     this.soc = step.soc;
     this.sample = step.sample;
     this.lastVirtual = virtual;
+    const last = this.series[this.series.length - 1];
+    if (!last || virtual - last.ts >= 5 * 60_000) {
+      this.series.push({ ts: virtual, pvW: step.sample.pvW, loadW: step.sample.loadW, soc: step.sample.batterySoc });
+    }
   }
 
   view(realNow: number): EnergySnapshot {
@@ -59,6 +83,7 @@ export class DemoEngine {
       today: this.days[ymd] ?? emptyEnergy(),
       days: this.days,
       months: rollupMonths(this.days),
+      series: this.series,
       showcase: this.showcase,
     };
   }

@@ -1,4 +1,4 @@
-import { cycleWindow } from "@/domain/billing";
+import { CO2_KG_PER_KWH, billEstimate, cycleSavings, cycleWindow, selfConsumptionPct } from "@/domain/billing";
 import { estimateBatteryRuntime, type BatteryRuntime } from "@/domain/battery";
 import { buildEarningsReport, dayEarnings, type DailyEarnings, type DayEarnings, type EarningsReport } from "@/domain/earnings";
 import { formatPlantClock } from "@/domain/time";
@@ -7,7 +7,7 @@ import { buildPayback, type Payback } from "@/domain/payback";
 import { buildPlantRecords, type PlantRecords } from "@/domain/records";
 import { sumEnergy } from "@/domain/integrate";
 import type { SolarForecast } from "@/domain/forecast";
-import type { EnergyTotals, PlantProfile, Sample } from "@/domain/types";
+import type { EnergyTotals, PlantProfile, PowerPoint, Sample } from "@/domain/types";
 
 export type EnergySnapshot = {
   sample: Sample;
@@ -15,6 +15,8 @@ export type EnergySnapshot = {
   today: EnergyTotals;
   days: Record<string, EnergyTotals>;
   months: Record<string, EnergyTotals>;
+  /** Today's intraday power, oldest first. */
+  series: PowerPoint[];
   showcase: boolean;
 };
 
@@ -44,6 +46,24 @@ export type DashboardModel = {
   weatherLabel: string | null;
   tempC: number | null;
   updatedAt: number;
+  series: PowerPoint[];
+  peak: { w: number; ts: number | null };
+  co2Kg: number;
+  selfConsumptionPct: number;
+  cycle: CycleSummary;
+};
+
+export type CycleSummary = {
+  label: string;
+  daysElapsed: number;
+  daysTotal: number;
+  generatedKwh: number;
+  importKwh: number;
+  savings: number;
+  bill: number;
+  projectedBill: number;
+  avgImportKwhPerDay: number;
+  progressPct: number;
 };
 
 export function composeDashboard(profile: PlantProfile, snapshot: EnergySnapshot, forecast: ForecastBundle, updatedAt: number): DashboardModel {
@@ -68,7 +88,17 @@ export function composeDashboard(profile: PlantProfile, snapshot: EnergySnapshot
   const cycleRows = Object.entries(snapshot.days)
     .filter(([ymd]) => ymd >= cycle.startYmd && ymd <= cycle.todayYmd)
     .map(([, energy]) => energy);
-  const cycleEarnings = dayEarnings(sumEnergy(cycleRows), profile.ratePerKwh, profile.feedInRate);
+  const cycleTotals = sumEnergy(cycleRows);
+  const cycleEarnings = dayEarnings(cycleTotals, profile.ratePerKwh, profile.feedInRate);
+  const bill = billEstimate(cycleTotals.importKwh, cycle.daysElapsed, cycle.daysTotal, profile.ratePerKwh);
+  let peakW = 0;
+  let peakTs: number | null = null;
+  for (const point of [...snapshot.series, { ts: snapshot.sample.ts, pvW: snapshot.sample.pvW }]) {
+    if (point.pvW > peakW) {
+      peakW = point.pvW;
+      peakTs = point.ts;
+    }
+  }
   const hero: HeroPeriod =
     profile.scene === "auto" ? plantHeroPeriod(snapshot.sample.ts, profile.timeZone) : profile.scene;
   return {
@@ -101,5 +131,21 @@ export function composeDashboard(profile: PlantProfile, snapshot: EnergySnapshot
     weatherLabel: forecast.weatherLabel,
     tempC: forecast.tempC,
     updatedAt,
+    series: snapshot.series,
+    peak: { w: peakW, ts: peakTs },
+    co2Kg: snapshot.today.productionKwh * CO2_KG_PER_KWH,
+    selfConsumptionPct: selfConsumptionPct(snapshot.today.productionKwh, snapshot.today.exportKwh),
+    cycle: {
+      label: cycle.label,
+      daysElapsed: cycle.daysElapsed,
+      daysTotal: cycle.daysTotal,
+      generatedKwh: cycleTotals.productionKwh,
+      importKwh: cycleTotals.importKwh,
+      savings: cycleSavings(cycleTotals.productionKwh, profile.ratePerKwh),
+      bill: bill.bill,
+      projectedBill: bill.projectedBill,
+      avgImportKwhPerDay: bill.avgImportKwhPerDay,
+      progressPct: (cycle.daysElapsed / cycle.daysTotal) * 100,
+    },
   };
 }

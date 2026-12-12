@@ -1,9 +1,19 @@
-import { DeyeClient, dailyEnergyFromDeye, energyFromHistoryPoint, parseStationHistory, sampleFromDeye, stationDailyHistoryRange, stationMonthlyHistoryRange } from "@/domain/deye";
+import { DeyeClient, dailyEnergyFromDeye, energyFromHistoryPoint, parseStationHistory, parseStationPower, sampleFromDeye, stationDailyHistoryRange, stationMonthlyHistoryRange } from "@/domain/deye";
 import { emptyEnergy, mergeEnergyTotals } from "@/domain/integrate";
 import { postDeye } from "@/platform/http";
 import { zonedParts } from "@/domain/time";
-import type { EnergyTotals, PlantProfile, StoredToken } from "@/domain/types";
+import type { EnergyTotals, PlantProfile, PowerPoint, StoredToken } from "@/domain/types";
 import type { EnergySnapshot } from "@/services/snapshot";
+
+const INTRADAY_REFRESH_MS = 5 * 60_000;
+let intradayCache: { key: string; at: number; points: PowerPoint[] } | null = null;
+
+/** Keep today's chart filled between 5-minute station-history pulls with the 30 s live readings. */
+function mergeSeries(base: PowerPoint[], point: PowerPoint): PowerPoint[] {
+  const last = base[base.length - 1];
+  if (last && point.ts <= last.ts) return base;
+  return [...base, point];
+}
 
 export type LiveResult = {
   profile: PlantProfile;
@@ -80,6 +90,23 @@ export async function fetchLiveSnapshot(profile: PlantProfile): Promise<LiveResu
     }
   }
 
+  let series: PowerPoint[] = [];
+  if (stationId) {
+    const key = `${stationId}|${todayYmd}`;
+    if (!intradayCache || intradayCache.key !== key || now - intradayCache.at > INTRADAY_REFRESH_MS) {
+      try {
+        const frame = await client.stationHistory(Number(stationId), 1, todayYmd, todayYmd);
+        intradayCache = { key, at: now, points: parseStationPower(frame) };
+      } catch {
+        /* The chart falls back to live readings collected this session. */
+        intradayCache = { key, at: now, points: intradayCache?.key === key ? intradayCache.points : [] };
+      }
+    }
+    const livePoint: PowerPoint = { ts: sample.ts, pvW: Math.max(0, sample.pvW), loadW: Math.max(0, sample.loadW), soc: sample.batterySoc };
+    intradayCache.points = mergeSeries(intradayCache.points, livePoint);
+    series = intradayCache.points;
+  }
+
   const today = mergeEnergyTotals(todayFromDevice ?? days[todayYmd] ?? emptyEnergy(), days[todayYmd] ?? null);
   days[todayYmd] = today;
 
@@ -91,6 +118,7 @@ export async function fetchLiveSnapshot(profile: PlantProfile): Promise<LiveResu
       today,
       days,
       months,
+      series,
       showcase: false,
     },
   };

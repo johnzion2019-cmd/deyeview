@@ -23,6 +23,8 @@ export type Sample = {
   batteryW: number;
   batterySoc: number;
   batteryV: number | null;
+  batteryA: number | null;
+  batteryTemp: number | null;
   acV: number | null;
   acHz: number | null;
   operatingMode: string;
@@ -37,6 +39,14 @@ export type EnergyTotals = {
   importKwh: number;
   exportKwh: number;
   socClose: number | null;
+};
+
+/** One intraday point for the Solar vs Load chart and peak solar. */
+export type PowerPoint = {
+  ts: number;
+  pvW: number;
+  loadW: number;
+  soc: number | null;
 };
 
 export type SceneMode = "auto" | "day" | "night";
@@ -68,6 +78,7 @@ export type PlantProfile = {
   ratedW: number;
   reserveSoc: number;
   systemCost: number;
+  dailyTargetKwh: number;
   city: string;
   lat: number;
   lon: number;
